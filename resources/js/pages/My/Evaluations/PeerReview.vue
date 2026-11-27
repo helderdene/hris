@@ -7,7 +7,9 @@ import { useTenant } from '@/composables/useTenant';
 import TenantLayout from '@/layouts/TenantLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 
 interface Competency {
     id: number;
@@ -144,66 +146,65 @@ watch(
     },
 );
 
-function saveDraft() {
+async function saveDraft() {
     if (!props.reviewer.can_edit || isSaving.value) return;
 
     isSaving.value = true;
     form.submit = false;
 
-    router.post(
-        `/api/evaluation-reviewers/${props.reviewer.id}/response`,
-        {
+    try {
+        await axios.post(`/api/evaluation-reviewers/${props.reviewer.id}/response`, {
             ...form.data(),
             submit: false,
-        },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                lastSaved.value = new Date();
-            },
-            onFinish: () => {
-                isSaving.value = false;
-            },
-        },
-    );
+        });
+        lastSaved.value = new Date();
+    } catch (error) {
+        toast.error(requestErrorMessage(error, 'Could not save your draft.'));
+    } finally {
+        isSaving.value = false;
+    }
 }
 
 function handleSubmit() {
     showConfirmSubmit.value = true;
 }
 
-function confirmSubmit() {
+async function confirmSubmit() {
     form.submit = true;
-    router.post(
-        `/api/evaluation-reviewers/${props.reviewer.id}/response`,
-        {
+    showConfirmSubmit.value = false;
+
+    try {
+        await axios.post(`/api/evaluation-reviewers/${props.reviewer.id}/response`, {
             ...form.data(),
             submit: true,
-        },
-        {
-            onSuccess: () => {
-                router.visit('/my/evaluations');
-            },
-        },
-    );
-    showConfirmSubmit.value = false;
+        });
+        toast.success('Evaluation submitted.');
+        router.visit('/my/evaluations');
+    } catch (error) {
+        toast.error(requestErrorMessage(error, 'Could not submit your evaluation.'));
+    }
+}
+
+function requestErrorMessage(error: unknown, fallback: string): string {
+    return (axios.isAxiosError(error) && error.response?.data?.message) || fallback;
 }
 
 function handleDecline() {
     showDeclineDialog.value = true;
 }
 
-function confirmDecline() {
-    router.post(
-        `/api/evaluation-reviewers/${props.reviewer.id}/decline`,
-        { reason: declineReason.value },
-        {
-            onSuccess: () => {
-                router.visit('/my/evaluations');
-            },
-        },
-    );
+async function confirmDecline() {
     showDeclineDialog.value = false;
+
+    try {
+        await axios.post(`/api/evaluation-reviewers/${props.reviewer.id}/decline`, {
+            reason: declineReason.value,
+        });
+        toast.success('Review declined.');
+        router.visit('/my/evaluations');
+    } catch (error) {
+        toast.error(requestErrorMessage(error, 'Could not decline this review.'));
+    }
 }
 
 function setRating(competencyId: number, rating: number) {

@@ -13,7 +13,9 @@ import { useTenant } from '@/composables/useTenant';
 import TenantLayout from '@/layouts/TenantLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 
 interface KeyResult {
     id: number;
@@ -146,14 +148,15 @@ function handleProgressUpdated() {
 }
 
 // Milestone toggle
-function toggleMilestone(index: number) {
+async function toggleMilestone(index: number) {
     const milestone = props.goal.milestones[index];
-    router.post(`/api/performance/goals/${props.goal.id}/milestones/${milestone.id}/toggle`, {}, {
-        preserveScroll: true,
-        onSuccess: () => {
-            router.reload({ only: ['goal'] });
-        },
-    });
+
+    try {
+        await axios.post(`/api/performance/goals/${props.goal.id}/milestones/${milestone.id}/toggle`);
+        router.reload({ only: ['goal'] });
+    } catch {
+        toast.error('Could not update the milestone.');
+    }
 }
 
 // Submit for approval

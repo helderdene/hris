@@ -99,7 +99,11 @@ class GoalMilestoneController extends Controller
      */
     public function toggleComplete(Request $request, Goal $goal, GoalMilestone $milestone): JsonResponse
     {
-        Gate::authorize('can-manage-performance');
+        abort_unless($milestone->goal_id === $goal->id, 404);
+        abort_unless(
+            Gate::allows('can-manage-performance') || $goal->employee?->user_id === $request->user()->id,
+            403
+        );
 
         $milestone->toggleComplete($request->user());
 

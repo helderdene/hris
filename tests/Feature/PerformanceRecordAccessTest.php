@@ -6,6 +6,7 @@ use App\Models\CompetencyEvaluation;
 use App\Models\DevelopmentPlan;
 use App\Models\Employee;
 use App\Models\Goal;
+use App\Models\GoalMilestone;
 use App\Models\KpiAssignment;
 use App\Models\PerformanceCycleParticipant;
 use App\Models\Tenant;
@@ -174,4 +175,25 @@ it('lets HR staff add employees to a performance cycle', function () {
     $this->actingAs($this->user)
         ->postJson("{$this->base}/api/organization/performance-cycle-instances/{$this->participant->performance_cycle_instance_id}/participants/assign")
         ->assertSuccessful();
+});
+
+it('lets an employee tick milestones on their own goal only', function () {
+    $ownGoal = Goal::factory()->create(['employee_id' => Employee::where('user_id', $this->user->id)->value('id')]);
+    $ownMilestone = GoalMilestone::factory()->for($ownGoal)->create(['is_completed' => false]);
+    $otherMilestone = GoalMilestone::factory()->for($this->goal)->create(['is_completed' => false]);
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$ownGoal->id}/milestones/{$ownMilestone->id}/toggle")
+        ->assertSuccessful();
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$this->goal->id}/milestones/{$otherMilestone->id}/toggle")
+        ->assertForbidden();
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$ownGoal->id}/milestones/{$otherMilestone->id}/toggle")
+        ->assertNotFound();
+
+    expect($ownMilestone->fresh()->is_completed)->toBeTrue()
+        ->and($otherMilestone->fresh()->is_completed)->toBeFalse();
 });
