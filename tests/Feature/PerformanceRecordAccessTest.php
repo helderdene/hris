@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\DevelopmentPlanStatus;
+use App\Enums\GoalStatus;
 use App\Enums\TenantUserRole;
 use App\Models\CompetencyEvaluation;
 use App\Models\DevelopmentPlan;
@@ -241,4 +242,19 @@ it('lets an employee comment on their own goal only, never privately', function 
         ->assertSuccessful()
         ->assertSee('On track')
         ->assertDontSee('Managers only');
+});
+
+it('lets an employee submit their own goal for approval only', function () {
+    $ownGoal = Goal::factory()->create(['employee_id' => Employee::where('user_id', $this->user->id)->value('id')]);
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/my/goals/{$ownGoal->id}/submit-approval")
+        ->assertSuccessful();
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/my/goals/{$this->goal->id}/submit-approval")
+        ->assertForbidden();
+
+    expect($ownGoal->fresh()->status)->toBe(GoalStatus::PendingApproval)
+        ->and($this->goal->fresh()->status)->not->toBe(GoalStatus::PendingApproval);
 });

@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTenant } from '@/composables/useTenant';
 import TenantLayout from '@/layouts/TenantLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -160,14 +160,20 @@ async function toggleMilestone(index: number) {
 }
 
 // Submit for approval
-const submitForm = useForm({});
+const isSubmittingForApproval = ref(false);
 
-function submitForApproval() {
-    submitForm.post(`/api/performance/goals/${props.goal.id}/submit-approval`, {
-        onSuccess: () => {
-            router.reload({ only: ['goal'] });
-        },
-    });
+async function submitForApproval() {
+    isSubmittingForApproval.value = true;
+
+    try {
+        await axios.post(`/api/my/goals/${props.goal.id}/submit-approval`);
+        toast.success('Goal submitted for approval.');
+        router.reload({ only: ['goal'] });
+    } catch {
+        toast.error('Could not submit the goal for approval.');
+    } finally {
+        isSubmittingForApproval.value = false;
+    }
 }
 
 function handleEdit() {
@@ -211,7 +217,7 @@ function handleEdit() {
                         v-if="goal.can_submit_for_approval && goal.status === 'draft'"
                         variant="outline"
                         @click="submitForApproval"
-                        :disabled="submitForm.processing"
+                        :disabled="isSubmittingForApproval"
                     >
                         Submit for Approval
                     </Button>
