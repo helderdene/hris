@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Performance;
 
 use App\Authorization\EmployeeRecordAccess;
+use App\Enums\TenantUserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CompetencyEvaluationResource;
 use App\Http\Resources\ProficiencyLevelResource;
@@ -21,12 +22,17 @@ class CompetencyEvaluationPageController extends Controller
      */
     public function index(Request $request): Response
     {
-        $isHr = EmployeeRecordAccess::managesPerformance($request->user());
+        $managesPerformance = EmployeeRecordAccess::managesPerformance($request->user());
         $managed = fn ($participants) => $participants
             ->whereColumn('manager_id', '!=', 'employee_id')
             ->whereHas('manager', fn ($manager) => $manager->where('user_id', $request->user()->id));
 
-        abort_unless($isHr || PerformanceCycleParticipant::query()->tap($managed)->exists(), 403);
+        abort_unless(
+            $managesPerformance
+            || $request->user()->getRoleInTenant(tenant()) === TenantUserRole::Supervisor
+            || PerformanceCycleParticipant::query()->tap($managed)->exists(),
+            403
+        );
 
         // Get available instances for filtering
         $instances = PerformanceCycleInstance::query()
@@ -51,7 +57,7 @@ class CompetencyEvaluationPageController extends Controller
                 ->with(['employee', 'employee.position'])
                 ->where('performance_cycle_instance_id', $request->input('instance_id'))
                 ->where('is_excluded', false)
-                ->when(! $isHr, $managed)
+                ->when(! $managesPerformance, $managed)
                 ->get()
                 ->map(fn ($participant) => [
                     'id' => $participant->id,

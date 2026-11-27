@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Performance;
 
 use App\Authorization\EmployeeRecordAccess;
 use App\Enums\DevelopmentPlanStatus;
+use App\Enums\TenantUserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApproveDevelopmentPlanRequest;
 use App\Http\Resources\DevelopmentPlanListResource;
@@ -28,12 +29,19 @@ class DevelopmentPlanController extends Controller
             ->withCount('items')
             ->orderBy('updated_at', 'desc');
 
-        $isHr = EmployeeRecordAccess::managesPerformance($request->user());
+        $managesPerformance = EmployeeRecordAccess::managesPerformance($request->user());
         $reviewerScope = fn ($plans) => $plans
             ->whereColumn('manager_id', '!=', 'employee_id')
             ->whereHas('manager', fn ($manager) => $manager->where('user_id', $request->user()->id));
 
-        if (! $isHr) {
+        abort_unless(
+            $managesPerformance
+            || $request->user()->getRoleInTenant(tenant()) === TenantUserRole::Supervisor
+            || DevelopmentPlan::query()->tap($reviewerScope)->exists(),
+            403
+        );
+
+        if (! $managesPerformance) {
             $reviewerScope($query);
         }
 
@@ -56,7 +64,7 @@ class DevelopmentPlanController extends Controller
 
         // Get pending count for notification badge
         $pendingCount = DevelopmentPlan::pending()
-            ->when(! $isHr, $reviewerScope)
+            ->when(! $managesPerformance, $reviewerScope)
             ->count();
 
         return Inertia::render('Performance/DevelopmentPlans/Index', [

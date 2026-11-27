@@ -20,7 +20,7 @@ class EmployeeController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        Gate::authorize('can-manage-employees');
+        abort_unless(Gate::any(['can-manage-employees', 'can-manage-performance']), 403);
 
         $query = Employee::query()
             ->with(['department', 'position']);

@@ -192,7 +192,8 @@ async function fetchParticipants() {
 
 async function fetchAvailableEmployees() {
     try {
-        const response = await fetch('/api/employees?status=active', {
+        // shortcut: one page of 1000, switch to a searchable picker if a tenant outgrows it
+        const response = await fetch('/api/employees?employment_status=active&per_page=1000', {
             headers: {
                 Accept: 'application/json',
                 'X-XSRF-TOKEN': getCsrfToken(),

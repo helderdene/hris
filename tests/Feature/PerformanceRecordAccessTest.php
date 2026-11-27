@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\DevelopmentPlanStatus;
 use App\Enums\TenantUserRole;
 use App\Models\CompetencyEvaluation;
+use App\Models\DevelopmentPlan;
 use App\Models\Employee;
 use App\Models\Goal;
 use App\Models\KpiAssignment;
@@ -71,6 +73,8 @@ it('keeps another employee\'s goals, KPIs and evaluations away from an ordinary 
     'competency evaluations page' => ['GET', '/performance/competency-evaluations'],
     'competency evaluation page' => ['GET', '/performance/competency-evaluations/participants/{participant}'],
     'competency evaluation' => ['GET', '/api/performance/competency-evaluations/{competency}'],
+    'development plans page' => ['GET', '/performance/development-plans'],
+    'employee list' => ['GET', '/api/employees'],
     'competency self rating' => ['POST', '/api/performance/competency-evaluations/{competency}/self-rating'],
     'competency manager rating' => ['POST', '/api/performance/competency-evaluations/{competency}/manager-rating'],
     'participant competencies' => ['GET', '/api/performance/participants/{participant}/competency-evaluations'],
@@ -107,6 +111,7 @@ it('lets HR staff and HR consultants use the performance pages', function (Tenan
     '/api/performance/kpi-assignments/{kpi}',
     '/api/performance/competency-evaluations/{competency}',
     '/api/organization/participants/{participant}/summary',
+    '/api/employees',
 ]);
 
 it('still keeps HR staff out of organization-only settings', function () {
@@ -119,7 +124,7 @@ it('still keeps HR staff out of organization-only settings', function () {
 
 it('lets HR staff and HR consultants act on performance records', function (TenantUserRole $role) {
     $this->user->tenants()->updateExistingPivot($this->tenant->id, ['role' => $role->value]);
-    $plan = \App\Models\DevelopmentPlan::factory()->pendingApproval()->create();
+    $plan = DevelopmentPlan::factory()->pendingApproval()->create();
 
     $this->actingAs($this->user)
         ->get("{$this->base}/performance/development-plans/{$plan->id}")
@@ -135,6 +140,38 @@ it('lets HR staff and HR consultants act on performance records', function (Tena
         ->postJson("{$this->base}/api/performance/competency-evaluations/{$this->competency->id}/manager-rating", ['manager_rating' => 4])
         ->assertSuccessful();
 
-    expect($plan->fresh()->status)->toBe(\App\Enums\DevelopmentPlanStatus::Approved)
+    expect($plan->fresh()->status)->toBe(DevelopmentPlanStatus::Approved)
         ->and($this->competency->fresh()->manager_rating)->toBe(4);
 })->with([TenantUserRole::HrStaff, TenantUserRole::HrConsultant]);
+
+it('opens every page in a supervisor\'s performance menu even with nothing to review', function (string $path) {
+    $this->user->tenants()->updateExistingPivot($this->tenant->id, ['role' => TenantUserRole::Supervisor->value]);
+
+    $this->actingAs($this->user)->get($this->base.$path)->assertSuccessful();
+})->with([
+    '/performance/analytics',
+    '/performance/competency-evaluations',
+    '/performance/development-plans',
+]);
+
+it('keeps the employee list away from supervisors', function () {
+    $this->user->tenants()->updateExistingPivot($this->tenant->id, ['role' => TenantUserRole::Supervisor->value]);
+
+    $this->actingAs($this->user)->getJson("{$this->base}/api/employees")->assertForbidden();
+});
+
+it('lets HR staff recalculate a 360 summary at the address the page uses', function () {
+    $this->user->tenants()->updateExistingPivot($this->tenant->id, ['role' => TenantUserRole::HrStaff->value]);
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/organization/participants/{$this->participant->id}/summary/recalculate")
+        ->assertSuccessful();
+});
+
+it('lets HR staff add employees to a performance cycle', function () {
+    $this->user->tenants()->updateExistingPivot($this->tenant->id, ['role' => TenantUserRole::HrStaff->value]);
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/organization/performance-cycle-instances/{$this->participant->performance_cycle_instance_id}/participants/assign")
+        ->assertSuccessful();
+});

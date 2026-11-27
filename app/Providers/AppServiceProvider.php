@@ -244,8 +244,10 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPermissionGate('can-view-training', Permission::TrainingView);
         $this->registerPermissionGate('can-manage-training', Permission::TrainingManage);
 
-        // Recruitment module gates
+        // Performance module gate
         $this->registerPermissionGate('can-manage-performance', Permission::PerformanceManage);
+
+        // Recruitment module gates
         $this->registerPermissionGate('can-view-recruitment', Permission::RecruitmentView);
         $this->registerPermissionGate('can-manage-recruitment', Permission::RecruitmentManage);
 

@@ -6,7 +6,9 @@ import { useTenant } from '@/composables/useTenant';
 import TenantLayout from '@/layouts/TenantLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 
 interface CompetencyScore {
     competency_id: number;
@@ -136,20 +138,22 @@ function handleAcknowledge() {
     showAcknowledgeDialog.value = true;
 }
 
-function confirmAcknowledge() {
+async function confirmAcknowledge() {
     isAcknowledging.value = true;
-    router.post(
-        `/api/performance/participants/${props.participant.id}/summary/acknowledge`,
-        { comments: acknowledgementComments.value },
-        {
-            onSuccess: () => {
-                showAcknowledgeDialog.value = false;
-            },
-            onFinish: () => {
-                isAcknowledging.value = false;
-            },
-        },
-    );
+    try {
+        await axios.post(`/api/participants/${props.participant.id}/summary/acknowledge`, {
+            comments: acknowledgementComments.value,
+        });
+        showAcknowledgeDialog.value = false;
+        toast.success('Evaluation acknowledged.');
+        router.reload();
+    } catch (error) {
+        toast.error(
+            (axios.isAxiosError(error) && error.response?.data?.message) || 'Could not acknowledge the evaluation.',
+        );
+    } finally {
+        isAcknowledging.value = false;
+    }
 }
 </script>
 

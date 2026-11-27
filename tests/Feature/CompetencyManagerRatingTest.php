@@ -100,8 +100,9 @@ it('blocks supervisors who do not manage the participant', function () {
         ->assertForbidden();
 
     $this->actingAs($this->outsider)
-        ->get("{$this->base}/performance/competency-evaluations")
-        ->assertForbidden();
+        ->get("{$this->base}/performance/competency-evaluations?instance_id={$this->participant->performance_cycle_instance_id}")
+        ->assertSuccessful()
+        ->assertInertia(fn ($page) => $page->where('participants', []));
 });
 
 it('does not let a participant rate themselves as their own manager', function () {

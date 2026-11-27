@@ -286,32 +286,23 @@ const complianceItems: NavItem[] = [
 ];
 
 // Performance items
-const performanceItems = computed(() => {
-    const items: NavItem[] = [];
-
-    if (!canManagePerformance.value) {
-        return [
-            { title: 'Analytics', href: '/performance/analytics', icon: PieChart },
-            { title: 'Competency Evaluations', href: '/performance/competency-evaluations', icon: ClipboardCheck },
-            { title: 'Development Plans', href: '/performance/development-plans', icon: BookOpen },
-        ];
-    }
-
-    items.push({ title: 'Analytics', href: '/performance/analytics', icon: PieChart });
-
-    items.push(
-        { title: 'Performance Cycles', href: '/organization/performance-cycles', icon: BarChart3 },
-        { title: 'Goals', href: '/performance/goals', icon: Flag },
-        { title: 'KPIs', href: '/performance/kpis', icon: Target },
-        { title: '360 Evaluations', href: '/performance/evaluations', icon: Star },
-        { title: 'Competencies', href: '/organization/competencies', icon: ClipboardList },
-        { title: 'Competency Matrix', href: '/organization/competency-matrix', icon: LayoutGrid },
-        { title: 'Competency Evaluations', href: '/performance/competency-evaluations', icon: ClipboardCheck },
-        { title: 'Development Plans', href: '/performance/development-plans', icon: BookOpen },
-    );
-
-    return items;
-});
+const allPerformanceItems: NavItem[] = [
+    { title: 'Analytics', href: '/performance/analytics', icon: PieChart },
+    { title: 'Performance Cycles', href: '/organization/performance-cycles', icon: BarChart3 },
+    { title: 'Goals', href: '/performance/goals', icon: Flag },
+    { title: 'KPIs', href: '/performance/kpis', icon: Target },
+    { title: '360 Evaluations', href: '/performance/evaluations', icon: Star },
+    { title: 'Competencies', href: '/organization/competencies', icon: ClipboardList },
+    { title: 'Competency Matrix', href: '/organization/competency-matrix', icon: LayoutGrid },
+    { title: 'Competency Evaluations', href: '/performance/competency-evaluations', icon: ClipboardCheck },
+    { title: 'Development Plans', href: '/performance/development-plans', icon: BookOpen },
+];
+const supervisorPerformanceTitles = ['Analytics', 'Competency Evaluations', 'Development Plans'];
+const performanceItems = computed(() =>
+    canManagePerformance.value
+        ? allPerformanceItems
+        : allPerformanceItems.filter((item) => supervisorPerformanceTitles.includes(item.title)),
+);
 
 // Payroll items
 const payrollItems: NavItem[] = [
@@ -1553,7 +1544,7 @@ watch([hrManagementOpen, timeAttendanceOpen, visitorManagementOpen, leaveManagem
                 </SidebarGroup>
             </Collapsible>
 
-            <!-- Performance Section (Admin/HR only, requires performance_management module) -->
+            <!-- Performance Section (Admin, HR roles and supervisors; requires performance_management module) -->
             <Collapsible
                 v-if="canManagePerformance || isSupervisorRole"
                 v-model:open="performanceOpen"

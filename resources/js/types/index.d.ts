@@ -36,7 +36,7 @@ export interface TenantContext {
     slug: string;
     logo_url: string | null;
     primary_color: string;
-    user_role: 'admin' | 'member' | 'employee' | null;
+    user_role: 'admin' | 'hr_manager' | 'hr_staff' | 'hr_consultant' | 'supervisor' | 'employee' | null;
     can_manage_users?: boolean;
     can_manage_organization?: boolean;
     can_manage_performance?: boolean;

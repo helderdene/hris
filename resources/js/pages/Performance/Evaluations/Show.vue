@@ -16,7 +16,9 @@ import { useTenant } from '@/composables/useTenant';
 import TenantLayout from '@/layouts/TenantLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 
 interface Reviewer {
     id: number;
@@ -184,11 +186,10 @@ const canCalibrate = computed(() => {
     return ['calibration', 'completed'].includes(props.participant.evaluation_status);
 });
 
-function submitCalibration() {
+async function submitCalibration() {
     isSubmitting.value = true;
-    router.post(
-        `/api/participants/${props.participant.id}/summary/calibrate`,
-        {
+    try {
+        await axios.post(`/api/organization/participants/${props.participant.id}/summary/calibrate`, {
             final_competency_score: calibrationForm.value.final_competency_score
                 ? parseFloat(calibrationForm.value.final_competency_score)
                 : null,
@@ -200,22 +201,28 @@ function submitCalibration() {
                 : null,
             final_rating: calibrationForm.value.final_rating || null,
             calibration_notes: calibrationForm.value.calibration_notes || null,
-        },
-        {
-            preserveScroll: true,
-            onFinish: () => {
-                isSubmitting.value = false;
-            },
-        },
-    );
+        });
+        toast.success('Calibration saved.');
+        router.reload();
+    } catch (error) {
+        toast.error(requestErrorMessage(error, 'Could not save the calibration.'));
+    } finally {
+        isSubmitting.value = false;
+    }
 }
 
-function recalculateSummary() {
-    router.post(
-        `/api/participants/${props.participant.id}/summary/recalculate`,
-        {},
-        { preserveScroll: true },
-    );
+async function recalculateSummary() {
+    try {
+        await axios.post(`/api/organization/participants/${props.participant.id}/summary/recalculate`);
+        toast.success('Summary recalculated.');
+        router.reload();
+    } catch (error) {
+        toast.error(requestErrorMessage(error, 'Could not recalculate the summary.'));
+    }
+}
+
+function requestErrorMessage(error: unknown, fallback: string): string {
+    return (axios.isAxiosError(error) && error.response?.data?.message) || fallback;
 }
 
 function formatScore(score: number | null): string {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import GoalCard from '@/components/Goals/GoalCard.vue';
 import GoalFilters from '@/components/Goals/GoalFilters.vue';
-import { Button } from '@/components/ui/button';
 import {
     Select,
     SelectContent,
@@ -117,15 +116,6 @@ function handleDepartmentChange(departmentId: string) {
 function viewGoal(goal: Goal) {
     router.visit(`/performance/goals/${goal.id}`);
 }
-
-function exportGoals() {
-    const params = new URLSearchParams();
-    if (props.filters.goal_type) params.append('goal_type', props.filters.goal_type);
-    if (props.filters.status) params.append('status', props.filters.status);
-    if (props.filters.department_id) params.append('department_id', props.filters.department_id.toString());
-
-    window.open(`/api/performance/goals/export?${params.toString()}`, '_blank');
-}
 </script>
 
 <template>
@@ -143,13 +133,6 @@ function exportGoals() {
                         View and manage all goals across the organization.
                     </p>
                 </div>
-
-                <Button variant="outline" @click="exportGoals">
-                    <svg class="mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                    </svg>
-                    Export
-                </Button>
             </div>
 
             <!-- Statistics Cards -->
