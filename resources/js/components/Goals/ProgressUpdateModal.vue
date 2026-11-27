@@ -11,8 +11,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useForm } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import axios from 'axios';
+import { computed, reactive, watch } from 'vue';
+import { toast } from 'vue-sonner';
 
 interface KeyResult {
     id: number;
@@ -40,9 +41,11 @@ const isOpen = computed({
     set: (value) => emit('update:open', value),
 });
 
-const form = useForm({
+const form = reactive({
     progress_value: 0,
     notes: '',
+    processing: false,
+    errors: {} as Record<string, string>,
 });
 
 watch(
@@ -72,16 +75,31 @@ const inputLabel = computed(() => {
     }
 });
 
-function handleSubmit() {
+async function handleSubmit() {
     if (!props.keyResult) return;
 
-    form.post(`/api/performance/goals/${props.goalId}/key-results/${props.keyResult.id}/progress`, {
-        onSuccess: () => {
-            isOpen.value = false;
-            form.reset();
-            emit('success');
-        },
-    });
+    form.processing = true;
+    form.errors = {};
+
+    try {
+        await axios.post(
+            `/api/performance/goals/${props.goalId}/key-results/${props.keyResult.id}/progress`,
+            { value: form.progress_value, notes: form.notes },
+        );
+        isOpen.value = false;
+        form.notes = '';
+        toast.success('Progress updated.');
+        emit('success');
+    } catch (error) {
+        const data = axios.isAxiosError(error) ? error.response?.data : null;
+        if (data?.errors?.value) {
+            form.errors = { progress_value: data.errors.value[0] };
+        } else {
+            toast.error(data?.message ?? 'Could not update progress.');
+        }
+    } finally {
+        form.processing = false;
+    }
 }
 </script>
 

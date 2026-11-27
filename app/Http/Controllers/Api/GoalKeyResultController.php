@@ -115,7 +115,11 @@ class GoalKeyResultController extends Controller
      */
     public function recordProgress(Request $request, Goal $goal, GoalKeyResult $keyResult): JsonResponse
     {
-        Gate::authorize('can-manage-performance');
+        abort_unless($keyResult->goal_id === $goal->id, 404);
+        abort_unless(
+            Gate::allows('can-manage-performance') || $goal->employee?->user_id === $request->user()->id,
+            403
+        );
 
         $request->validate([
             'value' => ['required', 'numeric'],

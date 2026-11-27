@@ -107,7 +107,7 @@ class MyGoalController extends Controller
             'keyResults.progressEntries.recordedByUser',
             'milestones.completedByUser',
             'progressEntries.recordedByUser',
-            'comments.user',
+            'comments' => fn ($query) => $query->where('is_private', false)->with('user'),
             'approvedByUser',
         ]);
 

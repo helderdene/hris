@@ -82,7 +82,7 @@ class EmployeeGoalController extends Controller
             'keyResults.progressEntries',
             'milestones.completedByUser',
             'progressEntries.recordedByUser',
-            'comments.user',
+            'comments' => fn ($query) => $query->where('is_private', false)->with('user'),
             'approvedByUser',
         ]);
 

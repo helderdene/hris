@@ -6,6 +6,8 @@ use App\Models\CompetencyEvaluation;
 use App\Models\DevelopmentPlan;
 use App\Models\Employee;
 use App\Models\Goal;
+use App\Models\GoalComment;
+use App\Models\GoalKeyResult;
 use App\Models\GoalMilestone;
 use App\Models\KpiAssignment;
 use App\Models\PerformanceCycleParticipant;
@@ -196,4 +198,47 @@ it('lets an employee tick milestones on their own goal only', function () {
 
     expect($ownMilestone->fresh()->is_completed)->toBeTrue()
         ->and($otherMilestone->fresh()->is_completed)->toBeFalse();
+});
+
+it('lets an employee update key results on their own goal only', function () {
+    $ownGoal = Goal::factory()->create(['employee_id' => Employee::where('user_id', $this->user->id)->value('id')]);
+    $ownKeyResult = GoalKeyResult::factory()->for($ownGoal)->create(['current_value' => 0]);
+    $otherKeyResult = GoalKeyResult::factory()->for($this->goal)->create(['current_value' => 0]);
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$ownGoal->id}/key-results/{$ownKeyResult->id}/progress", ['value' => 40])
+        ->assertSuccessful();
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$this->goal->id}/key-results/{$otherKeyResult->id}/progress", ['value' => 40])
+        ->assertForbidden();
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$ownGoal->id}/key-results/{$otherKeyResult->id}/progress", ['value' => 40])
+        ->assertNotFound();
+
+    expect((float) $ownKeyResult->fresh()->current_value)->toBe(40.0)
+        ->and((float) $otherKeyResult->fresh()->current_value)->toBe(0.0);
+});
+
+it('lets an employee comment on their own goal only, never privately', function () {
+    $ownGoal = Goal::factory()->create(['employee_id' => Employee::where('user_id', $this->user->id)->value('id')]);
+    GoalComment::factory()->for($ownGoal)->create(['is_private' => true, 'comment' => 'Managers only']);
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$ownGoal->id}/comments", ['comment' => 'On track', 'is_private' => true])
+        ->assertCreated();
+
+    $this->actingAs($this->user)
+        ->postJson("{$this->base}/api/performance/goals/{$this->goal->id}/comments", ['comment' => 'Not mine'])
+        ->assertForbidden();
+
+    expect($ownGoal->comments()->where('comment', 'On track')->value('is_private'))->toBeFalse()
+        ->and($this->goal->comments()->count())->toBe(0);
+
+    $this->actingAs($this->user)
+        ->get("{$this->base}/my/goals/{$ownGoal->id}")
+        ->assertSuccessful()
+        ->assertSee('On track')
+        ->assertDontSee('Managers only');
 });

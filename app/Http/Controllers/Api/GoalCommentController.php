@@ -33,7 +33,9 @@ class GoalCommentController extends Controller
      */
     public function store(Request $request, Goal $goal): JsonResponse
     {
-        Gate::authorize('can-manage-performance');
+        $managesPerformance = Gate::allows('can-manage-performance');
+
+        abort_unless($managesPerformance || $goal->employee?->user_id === $request->user()->id, 403);
 
         $request->validate([
             'comment' => ['required', 'string', 'max:5000'],
@@ -43,7 +45,7 @@ class GoalCommentController extends Controller
         $comment = $goal->comments()->create([
             'user_id' => $request->user()->id,
             'comment' => $request->input('comment'),
-            'is_private' => $request->boolean('is_private', false),
+            'is_private' => $managesPerformance && $request->boolean('is_private'),
         ]);
 
         $comment->load('user');

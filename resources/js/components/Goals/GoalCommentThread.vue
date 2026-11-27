@@ -2,8 +2,9 @@
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import axios from 'axios';
+import { reactive, ref } from 'vue';
+import { toast } from 'vue-sonner';
 
 interface Comment {
     id: number;
@@ -30,19 +31,36 @@ const emit = defineEmits<{
 
 const showForm = ref(false);
 
-const form = useForm({
+const form = reactive({
     comment: '',
     is_private: false,
+    processing: false,
+    errors: {} as Record<string, string>,
 });
 
-function handleSubmit() {
-    form.post(`/api/performance/goals/${props.goalId}/comments`, {
-        onSuccess: () => {
-            form.reset();
-            showForm.value = false;
-            emit('commentAdded');
-        },
-    });
+async function handleSubmit() {
+    form.processing = true;
+    form.errors = {};
+
+    try {
+        await axios.post(`/api/performance/goals/${props.goalId}/comments`, {
+            comment: form.comment,
+            is_private: form.is_private,
+        });
+        form.comment = '';
+        form.is_private = false;
+        showForm.value = false;
+        emit('commentAdded');
+    } catch (error) {
+        const data = axios.isAxiosError(error) ? error.response?.data : null;
+        if (data?.errors?.comment) {
+            form.errors = { comment: data.errors.comment[0] };
+        } else {
+            toast.error(data?.message ?? 'Could not post the comment.');
+        }
+    } finally {
+        form.processing = false;
+    }
 }
 </script>
 
